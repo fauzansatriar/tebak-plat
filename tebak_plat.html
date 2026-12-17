@@ -309,8 +309,21 @@
 
   <main class="w-full max-w-[440px] md:max-w-[500px] mx-auto">
 
-    <!-- ==================== SCREEN 1: QUESTION ==================== -->
-    <section id="screen-question" class="screen active w-full">
+    <section id="screen-intro" class="screen active visible w-full text-center" aria-labelledby="intro-title">
+      <h1 id="intro-title" class="text-4xl font-bold tracking-tight text-[#141414]">Tebak Plat</h1>
+      <p class="mt-3 text-[#595959]">Tebak asal pelat kendaraan dalam lima soal.</p>
+      <a href="https://github.com/fauzansatriar" target="_blank" rel="noopener noreferrer"
+        class="my-7 inline-flex items-center gap-3 rounded-2xl border border-[#d4d4d2] bg-white px-4 py-3 text-left text-[#141414] hover:bg-[#f5f5f4]">
+        <img src="https://avatars.githubusercontent.com/u/245301075?v=4" width="40" height="40" alt="" class="rounded-full">
+        <span>
+          <span class="block text-sm font-bold">Fauzan Satria Ramadhani</span>
+          <span class="block text-xs text-[#595959]">GitHub · @fauzansatriar</span>
+        </span>
+      </a>
+      <button id="start-btn" type="button" class="w-full rounded-2xl bg-[#141414] px-5 py-4 font-semibold text-white hover:bg-[#232325]">Mulai</button>
+    </section>
+
+    <section id="screen-question" class="screen w-full">
       <!-- Top Bar -->
       <div class="flex items-center justify-between text-sm font-medium text-[#737373] mb-6 sm:mb-8">
         <span id="q-progress" class="tabular-nums font-semibold text-[#141414]">1/5</span>
@@ -668,6 +681,7 @@
 
     // DOM Elements
     const screens = {
+      intro: document.getElementById('screen-intro'),
       question: document.getElementById('screen-question'),
       feedback: document.getElementById('screen-feedback'),
       score: document.getElementById('screen-score')
@@ -1035,11 +1049,8 @@
     if (shareBtn) shareBtn.addEventListener('click', handleShare);
     if (replayBtn) replayBtn.addEventListener('click', initGame);
 
-    // Boot game & preload open-source GeoJSON Indonesia
-    window.addEventListener('DOMContentLoaded', () => {
-      loadIndonesiaGeoJSON();
-      initGame();
-    });
+    document.getElementById('start-btn').addEventListener('click', initGame);
+    window.addEventListener('DOMContentLoaded', loadIndonesiaGeoJSON);
   </script>
 </body>
 </html>
