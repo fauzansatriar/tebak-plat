@@ -309,19 +309,21 @@
 
   <main class="w-full max-w-[440px] md:max-w-[500px] mx-auto">
 
-    <section id="screen-intro" class="screen active visible w-full text-center" aria-labelledby="intro-title">
-      <h1 id="intro-title" class="text-4xl font-bold tracking-tight text-[#141414]">Tebak Plat</h1>
-      <p class="mt-3 text-[#595959]">Tebak asal pelat kendaraan dalam lima soal.</p>
-      <a href="https://github.com/fauzansatriar" target="_blank" rel="noopener noreferrer"
-        class="my-7 inline-flex items-center gap-3 rounded-2xl border border-[#d4d4d2] bg-white px-4 py-3 text-left text-[#141414] hover:bg-[#f5f5f4]">
-        <img src="https://avatars.githubusercontent.com/u/245301075?v=4" width="40" height="40" alt="" class="rounded-full">
-        <span>
-          <span class="block text-sm font-bold">Fauzan Satria Ramadhani</span>
-          <span class="block text-xs text-[#595959]">GitHub · @fauzansatriar</span>
-        </span>
-      </a>
-      <button id="start-btn" type="button" class="w-full rounded-2xl bg-[#141414] px-5 py-4 font-semibold text-white hover:bg-[#232325]">Mulai</button>
-    </section>
+    <dialog id="credit-dialog" aria-labelledby="credit-title"
+      class="m-auto w-[calc(100%-2rem)] max-w-xs rounded-2xl border border-[#e5e5e3] bg-white p-5 text-[#141414] shadow-xl backdrop:bg-black/50">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h1 id="credit-title" class="text-sm font-semibold">Kredit</h1>
+          <a href="https://github.com/fauzansatriar" target="_blank" rel="noopener noreferrer"
+            class="inline-block rounded py-1 text-sm text-[#595959] underline underline-offset-4">@fauzansatriar</a>
+        </div>
+        <form method="dialog">
+          <button autofocus type="submit" aria-label="Tutup kredit" class="flex h-11 w-11 items-center justify-center rounded-full bg-[#f5f5f4] text-2xl leading-none hover:bg-[#e5e5e3]">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </form>
+      </div>
+    </dialog>
 
     <section id="screen-question" class="screen w-full">
       <!-- Top Bar -->
@@ -681,12 +683,12 @@
 
     // DOM Elements
     const screens = {
-      intro: document.getElementById('screen-intro'),
       question: document.getElementById('screen-question'),
       feedback: document.getElementById('screen-feedback'),
       score: document.getElementById('screen-score')
     };
 
+    const creditDialog = document.getElementById('credit-dialog');
     const qProgress = document.getElementById('q-progress');
     const qTimer = document.getElementById('q-timer');
     const plateText = document.getElementById('plate-text');
@@ -920,6 +922,7 @@
       }
 
       showScreen('question');
+      if (creditDialog.open) return;
       startTimer();
 
       setTimeout(() => {
@@ -1049,8 +1052,15 @@
     if (shareBtn) shareBtn.addEventListener('click', handleShare);
     if (replayBtn) replayBtn.addEventListener('click', initGame);
 
-    document.getElementById('start-btn').addEventListener('click', initGame);
-    window.addEventListener('DOMContentLoaded', loadIndonesiaGeoJSON);
+    creditDialog.addEventListener('close', () => {
+      startTimer();
+      guessInput?.focus();
+    });
+    window.addEventListener('DOMContentLoaded', () => {
+      loadIndonesiaGeoJSON();
+      creditDialog.showModal();
+      initGame();
+    });
   </script>
 </body>
 </html>
