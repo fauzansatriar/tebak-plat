@@ -333,7 +333,7 @@
       </div>
 
       <!-- Hero Visual: Realistic Fit-Content Plate -->
-      <div class="flex flex-col items-center justify-center my-8 sm:my-12">
+      <div class="flex flex-col items-center justify-center my-8 sm:my-12 lg:mt-[clamp(4rem,9vh,7rem)] lg:mb-[clamp(4rem,9vh,7rem)]">
         <div id="plate-wrapper" class="flex justify-center w-full max-w-full">
           <div class="license-plate">
             <div class="license-plate-inner flex flex-col items-center justify-center text-white">
@@ -349,17 +349,14 @@
       </div>
 
       <!-- Prompt Text -->
-      <div class="text-center mb-6 sm:mb-7">
+      <div class="text-center mb-6 sm:mb-7 lg:mb-10">
         <h1 class="text-[26px] sm:text-[30px] font-bold tracking-tight text-[#141414] leading-tight">
           Plat ini dari mana?
         </h1>
-        <p class="text-[14px] sm:text-[15px] text-[#737373] mt-1.5">
-          Tebak dari kode huruf di depan
-        </p>
       </div>
 
       <!-- Guess Form -->
-      <form id="guess-form" class="flex flex-col gap-3 w-full" autocomplete="off">
+      <form id="guess-form" class="flex flex-col gap-3 w-full lg:max-w-[420px] lg:mx-auto" autocomplete="off">
         <input
           id="guess-input"
           type="text"
