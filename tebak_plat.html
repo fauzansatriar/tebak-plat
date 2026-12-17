@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tebak Plat</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Google Sans / Plus Jakarta Sans (UI) & Oswald (Plat Nomor) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js (Open-Source Map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --bg-page: #fafaf9;
+      --ink: #141414;
+      --muted: #737373;
+      --line: #e5e5e3;
+      --gold: #F5B700;
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-page);
+      color: var(--ink);
+      font-family: 'Google Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    input, button, select, textarea {
+      font-family: inherit;
+    }
+
+    /* Smooth Screen Transitions */
+    .screen {
+      display: none;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.4s var(--ease-smooth), transform 0.45s var(--ease-smooth);
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Realistic Indonesian License Plate (Brushed Metal + Embossed) */
+    .license-plate {
+      position: relative;
+      display: inline-flex;
+      width: fit-content;
+      max-width: 100%;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.03) 0px,
+          rgba(255, 255, 255, 0.03) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        linear-gradient(180deg, #2a2a2c 0%, #141415 48%, #0d0d0e 100%);
+      border-radius: 16px;
+      padding: 5px;
+      box-shadow:
+        0 26px 42px -18px rgba(0, 0, 0, 0.42),
+        0 10px 18px -10px rgba(0, 0, 0, 0.28),
+        inset 0 2px 2px rgba(255, 255, 255, 0.22),
+        inset 0 -3px 4px rgba(0, 0, 0, 0.85);
+      transform-style: preserve-3d;
+      transition: transform 0.45s var(--ease-smooth), box-shadow 0.45s var(--ease-smooth);
+      user-select: none;
+    }
+
+    .license-plate:hover {
+      transform: translateY(-2px) scale(1.015);
+      box-shadow:
+        0 32px 48px -18px rgba(0, 0, 0, 0.45),
+        0 12px 22px -10px rgba(0, 0, 0, 0.3),
+        inset 0 2px 2px rgba(255, 255, 255, 0.25),
+        inset 0 -3px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .license-plate-inner {
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      border-radius: 11px;
+      padding: 8px 16px 6px;
+      box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, 0.65),
+        0 1px 1px rgba(255, 255, 255, 0.16);
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      .license-plate-inner {
+        padding: 10px 20px 8px;
+      }
+    }
+
+    .license-plate-inner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 42%);
+      pointer-events: none;
+    }
+
+    .plate-font {
+      font-family: 'Oswald', 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7), 0 -1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .plate-date {
+      font-family: 'Oswald', 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: 0.14em;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Giant faded watermark code behind map */
+    .watermark-code {
+      font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      line-height: 0.82;
+      letter-spacing: -0.04em;
+      background: linear-gradient(180deg, rgba(20, 20, 20, 0.14) 0%, rgba(20, 20, 20, 0.06) 62%, rgba(20, 20, 20, 0) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* Realistic Leaflet Map Container */
+    .leaflet-map-frame {
+      width: 100%;
+      height: 220px;
+      border-radius: 0;
+      overflow: hidden;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transform: perspective(900px) rotateX(28deg) scale(0.92);
+      transform-style: preserve-3d;
+      transition: opacity 0.45s var(--ease-smooth), transform 0.6s var(--ease-smooth);
+    }
+
+    @media (min-width: 640px) {
+      .leaflet-map-frame {
+        height: 250px;
+      }
+    }
+
+    .leaflet-map-frame.map-ready {
+      opacity: 1;
+      transform: perspective(900px) rotateX(26deg) scale(1);
+    }
+
+    .leaflet-container {
+      font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
+      background: transparent !important;
+      pointer-events: none !important;
+    }
+
+    .leaflet-control-attribution {
+      display: none !important;
+    }
+
+    /* Solid 3D Extruded Base & Active Province */
+    .geo-province-extrude {
+      filter: drop-shadow(0 2px 0 #141414)
+              drop-shadow(0 2px 0 #141414)
+              drop-shadow(0 2px 0 #141414)
+              drop-shadow(0 2px 0 #141414)
+              drop-shadow(0 2px 0 #141414)
+              drop-shadow(0 2px 0 #141414)
+              drop-shadow(0 2px 0 #141414);
+    }
+
+    .map-pulse-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #F5B700;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 12px rgba(245, 183, 0, 0.9), 0 0 0 0 rgba(245, 183, 0, 0.7);
+      animation: pulseGold 2s infinite;
+    }
+
+    @keyframes pulseGold {
+      0% { box-shadow: 0 0 12px rgba(245, 183, 0, 0.9), 0 0 0 0 rgba(245, 183, 0, 0.7); }
+      70% { box-shadow: 0 0 16px rgba(245, 183, 0, 0.5), 0 0 0 16px rgba(245, 183, 0, 0); }
+      100% { box-shadow: 0 0 12px rgba(245, 183, 0, 0.9), 0 0 0 0 rgba(245, 183, 0, 0); }
+    }
+
+    /* Shake animation for empty/wrong input */
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .shake {
+      animation: shakeX 0.38s ease;
+    }
+
+    /* Pop-in animation for score boxes */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.7) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .score-box {
+      opacity: 0;
+    }
+
+    .score-box.animate-in {
+      animation: popIn 0.4s var(--ease-smooth) forwards;
+    }
+
+    /* Tactile Buttons */
+    .btn-primary {
+      background: #141414;
+      color: #ffffff;
+      border-radius: 16px;
+      font-weight: 600;
+      transition: transform 0.16s var(--ease-smooth), background-color 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.38);
+    }
+
+    .btn-primary:hover {
+      background: #232325;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: #141414;
+      border: 1px solid #e5e5e3;
+      border-radius: 16px;
+      font-weight: 600;
+      transition: transform 0.16s var(--ease-smooth), background-color 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #f5f5f4;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.98);
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #141414;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.3s var(--ease-smooth);
+      z-index: 9999;
+      box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.35);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center px-5 py-6 sm:px-8 sm:py-10">
+
+  <main class="w-full max-w-[440px] md:max-w-[500px] mx-auto">
+
+    <!-- ==================== SCREEN 1: QUESTION ==================== -->
+    <section id="screen-question" class="screen active w-full">
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between text-sm font-medium text-[#737373] mb-6 sm:mb-8">
+        <span id="q-progress" class="tabular-nums font-semibold text-[#141414]">1/5</span>
+        <span id="q-timer" class="tabular-nums">00:00</span>
+      </div>
+
+      <!-- Hero Visual: Realistic Fit-Content Plate -->
+      <div class="flex flex-col items-center justify-center my-8 sm:my-12">
+        <div id="plate-wrapper" class="flex justify-center w-full max-w-full">
+          <div class="license-plate">
+            <div class="license-plate-inner flex flex-col items-center justify-center text-white">
+              <div id="plate-text" class="plate-font text-[40px] sm:text-[48px] md:text-[54px] font-semibold leading-none tracking-[0.06em] whitespace-nowrap">
+                AB 1234 CD
+              </div>
+              <div id="plate-date" class="plate-date text-[18px] sm:text-[21px] md:text-[23px] font-medium mt-1.5 leading-none opacity-95">
+                08 &bull; 28
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prompt Text -->
+      <div class="text-center mb-6 sm:mb-7">
+        <h1 class="text-[26px] sm:text-[30px] font-bold tracking-tight text-[#141414] leading-tight">
+          Plat ini dari mana?
+        </h1>
+        <p class="text-[14px] sm:text-[15px] text-[#737373] mt-1.5">
+          Tebak dari kode huruf di depan
+        </p>
+      </div>
+
+      <!-- Guess Form -->
+      <form id="guess-form" class="flex flex-col gap-3 w-full" autocomplete="off">
+        <input
+          id="guess-input"
+          type="text"
+          placeholder="Ketik nama kota atau provinsi"
+          class="w-full h-[52px] sm:h-[56px] px-4 rounded-2xl border border-[#d4d4d2] bg-white text-[15px] sm:text-[16px] text-[#141414] placeholder:text-[#a3a3a3] focus:outline-none focus:border-[#141414] focus:ring-2 focus:ring-[#141414]/10 transition"
+        />
+        <button type="submit" class="btn-primary w-full h-[52px] sm:h-[56px] text-[15px] sm:text-[16px] cursor-pointer">
+          Tebak
+        </button>
+      </form>
+    </section>
+
+    <!-- ==================== SCREEN 2: FEEDBACK ==================== -->
+    <section id="screen-feedback" class="screen w-full">
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between text-sm font-medium text-[#737373] mb-4">
+        <span id="fb-progress" class="tabular-nums font-semibold text-[#141414]">1/5</span>
+        <span id="fb-time" class="tabular-nums">0,0 detik</span>
+      </div>
+
+      <!-- Watermark Code + Realistic Leaflet Map -->
+      <div class="relative flex flex-col items-center pt-4 pb-2 mb-5">
+        <div id="fb-watermark" class="watermark-code absolute -top-2 left-1/2 -translate-x-1/2 text-[190px] sm:text-[230px] z-0">
+          AB
+        </div>
+
+        <div id="fb-map-frame" class="leaflet-map-frame mt-20 sm:mt-24">
+          <div id="fb-leaflet-map" class="w-full h-full"></div>
+          <div id="fb-map-fallback" class="hidden absolute inset-0 bg-[#f7f7f6] flex items-center justify-center p-4"></div>
+        </div>
+      </div>
+
+      <!-- Result Details -->
+      <div class="flex flex-col items-start mb-6">
+        <div id="fb-badge" class="inline-flex items-center gap-2 text-[22px] sm:text-[24px] font-bold mb-2 text-[#15803d]">
+          <span class="w-7 h-7 rounded-full bg-[#15803d] text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+          <span>Benar</span>
+        </div>
+        <h2 id="fb-title" class="text-[24px] sm:text-[28px] font-bold tracking-tight text-[#141414] leading-snug">
+          <span class="text-[#737373] mr-1.5">AB</span>D.I. Yogyakarta
+        </h2>
+        <p id="fb-desc" class="text-[14px] sm:text-[15px] text-[#737373] mt-1.5 leading-relaxed">
+          Kota Yogyakarta, Sleman, Bantul, Kulon Progo, dan Gunungkidul.
+        </p>
+      </div>
+
+      <button id="next-btn" type="button" class="btn-primary w-full h-[52px] sm:h-[56px] text-[15px] sm:text-[16px] cursor-pointer">
+        Lanjut
+      </button>
+    </section>
+
+    <!-- ==================== SCREEN 3: FINAL SCORE ==================== -->
+    <section id="screen-score" class="screen w-full items-center">
+      <div class="w-full bg-white border border-[#e5e5e3] rounded-[28px] p-7 sm:p-9 shadow-[0_20px_48px_-24px_rgba(0,0,0,0.12)] text-center mb-5">
+        <p class="text-[14px] font-semibold text-[#737373] tracking-wide mb-2">Tebak Plat</p>
+        <div id="final-score-text" class="text-[64px] sm:text-[78px] font-bold tracking-tight leading-none text-[#141414] mb-7 tabular-nums">
+          4/5
+        </div>
+        <div id="score-boxes" class="flex items-center justify-center gap-2.5 sm:gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <button id="share-btn" type="button" class="btn-primary w-full h-[52px] sm:h-[56px] text-[15px] sm:text-[16px] cursor-pointer mb-3">
+        Bagikan hasil
+      </button>
+
+      <button id="replay-btn" type="button" class="btn-secondary w-full h-[48px] sm:h-[52px] text-[14px] sm:text-[15px] cursor-pointer mb-4">
+        Main lagi
+      </button>
+
+      <p class="text-[13px] text-[#737373] text-center">
+        Tag temanmu yang skornya paling jelek.
+      </p>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast">Hasil disalin ke clipboard!</div>
+
+  <script>
+    /**
+     * Database Kode Plat Nomor Indonesia (24 Wilayah Populer)
+     */
+    const PLATES_DB = [
+      {
+        code: 'AB',
+        region: 'D.I. Yogyakarta',
+        provinceGeo: 'DAERAH ISTIMEWA YOGYAKARTA',
+        center: [-7.8014, 110.3647],
+        bounds: [[-8.21, 110.0], [-7.54, 110.84]],
+        areas: 'Kota Yogyakarta, Sleman, Bantul, Kulon Progo, dan Gunungkidul.',
+        aliases: ['yogyakarta', 'jogja', 'djogja', 'diy', 'd.i. yogyakarta', 'd i yogyakarta', 'daerah istimewa yogyakarta', 'sleman', 'bantul', 'kulon progo', 'gunungkidul']
+      },
+      {
+        code: 'B',
+        region: 'DKI Jakarta & Sekitarnya',
+        provinceGeo: 'DKI JAKARTA',
+        center: [-6.2088, 106.8456],
+        bounds: [[-6.45, 106.60], [-6.05, 107.10]],
+        areas: 'Jakarta Pusat, Selatan, Barat, Timur, Utara, Depok, Bekasi, dan Tangerang.',
+        aliases: ['jakarta', 'dki', 'dki jakarta', 'jabodetabek', 'depok', 'bekasi', 'tangerang', 'jaksel', 'jakpus', 'jakbar', 'jaktim', 'jakut']
+      },
+      {
+        code: 'D',
+        region: 'Bandung Raya',
+        provinceGeo: 'JAWA BARAT',
+        center: [-6.9175, 107.6191],
+        bounds: [[-7.22, 107.30], [-6.68, 107.92]],
+        areas: 'Kota Bandung, Kabupaten Bandung, Bandung Barat, dan Kota Cimahi.',
+        aliases: ['bandung', 'cimahi', 'jawa barat', 'bandung barat', 'bandung raya', 'jabar']
+      },
+      {
+        code: 'F',
+        region: 'Bogor, Sukabumi & Cianjur',
+        provinceGeo: 'JAWA BARAT',
+        center: [-6.7500, 106.9500],
+        bounds: [[-7.38, 106.38], [-6.32, 107.35]],
+        areas: 'Kota/Kab. Bogor, Kota/Kab. Sukabumi, dan Kabupaten Cianjur.',
+        aliases: ['bogor', 'sukabumi', 'cianjur', 'jawa barat', 'jabar']
+      },
+      {
+        code: 'E',
+        region: 'Cirebon & Sekitarnya',
+        provinceGeo: 'JAWA BARAT',
+        center: [-6.7320, 108.5523],
+        bounds: [[-7.15, 107.88], [-6.24, 108.85]],
+        areas: 'Kota/Kab. Cirebon, Indramayu, Majalengka, dan Kuningan.',
+        aliases: ['cirebon', 'indramayu', 'majalengka', 'kuningan', 'ciayumajakuning']
+      },
+      {
+        code: 'T',
+        region: 'Purwakarta, Karawang & Subang',
+        provinceGeo: 'JAWA BARAT',
+        center: [-6.4500, 107.4800],
+        bounds: [[-6.82, 107.08], [-6.02, 107.92]],
+        areas: 'Kabupaten Purwakarta, Kabupaten Karawang, dan Kabupaten Subang.',
+        aliases: ['purwakarta', 'karawang', 'subang', 'cikampek']
+      },
+      {
+        code: 'Z',
+        region: 'Priangan Timur',
+        provinceGeo: 'JAWA BARAT',
+        center: [-7.3500, 108.1500],
+        bounds: [[-7.82, 107.55], [-6.75, 108.78]],
+        areas: 'Garut, Tasikmalaya, Ciamis, Kota Banjar, Pangandaran, dan Sumedang.',
+        aliases: ['garut', 'tasikmalaya', 'tasik', 'ciamis', 'banjar', 'pangandaran', 'sumedang', 'priangan timur']
+      },
+      {
+        code: 'H',
+        region: 'Semarang Raya',
+        provinceGeo: 'JAWA TENGAH',
+        center: [-7.0051, 110.4381],
+        bounds: [[-7.40, 109.95], [-6.70, 110.82]],
+        areas: 'Kota Semarang, Kabupaten Semarang, Salatiga, Kendal, dan Demak.',
+        aliases: ['semarang', 'salatiga', 'kendal', 'demak', 'jawa tengah', 'jateng']
+      },
+      {
+        code: 'G',
+        region: 'Pekalongan & Pantura Barat',
+        provinceGeo: 'JAWA TENGAH',
+        center: [-6.8898, 109.3800],
+        bounds: [[-7.30, 108.78], [-6.72, 109.98]],
+        areas: 'Kota/Kab. Pekalongan, Tegal, Brebes, Pemalang, dan Batang.',
+        aliases: ['pekalongan', 'tegal', 'brebes', 'pemalang', 'batang']
+      },
+      {
+        code: 'K',
+        region: 'Pati & Sekitarnya',
+        provinceGeo: 'JAWA TENGAH',
+        center: [-6.8200, 111.0400],
+        bounds: [[-7.30, 110.55], [-6.40, 111.68]],
+        areas: 'Pati, Kudus, Jepara, Rembang, Blora, Grobogan, dan Cepu.',
+        aliases: ['pati', 'kudus', 'jepara', 'rembang', 'blora', 'grobogan', 'muria']
+      },
+      {
+        code: 'R',
+        region: 'Banyumas & Sekitarnya',
+        provinceGeo: 'JAWA TENGAH',
+        center: [-7.4314, 109.2478],
+        bounds: [[-7.80, 108.60], [-7.12, 109.85]],
+        areas: 'Banyumas (Purwokerto), Cilacap, Purbalingga, dan Banjarnegara.',
+        aliases: ['banyumas', 'purwokerto', 'cilacap', 'purbalingga', 'banjarnegara']
+      },
+      {
+        code: 'AA',
+        region: 'Kedu (Magelang & Sekitarnya)',
+        provinceGeo: 'JAWA TENGAH',
+        center: [-7.4797, 110.2177],
+        bounds: [[-7.88, 109.35], [-7.12, 110.42]],
+        areas: 'Kota/Kab. Magelang, Purworejo, Kebumen, Temanggung, dan Wonosobo.',
+        aliases: ['magelang', 'kedu', 'purworejo', 'kebumen', 'temanggung', 'wonosobo']
+      },
+      {
+        code: 'AD',
+        region: 'Surakarta (Solo Raya)',
+        provinceGeo: 'JAWA TENGAH',
+        center: [-7.5755, 110.8243],
+        bounds: [[-8.08, 110.42], [-7.25, 111.35]],
+        areas: 'Kota Surakarta (Solo), Sukoharjo, Karanganyar, Boyolali, Sragen, Klaten, Wonogiri.',
+        aliases: ['solo', 'surakarta', 'solo raya', 'sukoharjo', 'karanganyar', 'boyolali', 'sragen', 'klaten', 'wonogiri']
+      },
+      {
+        code: 'L',
+        region: 'Surabaya',
+        provinceGeo: 'JAWA TIMUR',
+        center: [-7.2575, 112.7521],
+        bounds: [[-7.38, 112.56], [-7.15, 112.88]],
+        areas: 'Kota Surabaya, Jawa Timur.',
+        aliases: ['surabaya', 'suroboyo', 'jawa timur', 'jatim']
+      },
+      {
+        code: 'N',
+        region: 'Malang Raya & Sekitarnya',
+        provinceGeo: 'JAWA TIMUR',
+        center: [-7.9666, 112.6326],
+        bounds: [[-8.48, 112.28], [-7.52, 113.55]],
+        areas: 'Kota/Kab. Malang, Kota Batu, Pasuruan, Probolinggo, dan Lumajang.',
+        aliases: ['malang', 'batu', 'pasuruan', 'probolinggo', 'lumajang']
+      },
+      {
+        code: 'S',
+        region: 'Bojonegoro, Mojokerto & Jombang',
+        provinceGeo: 'JAWA TIMUR',
+        center: [-7.2800, 112.1800],
+        bounds: [[-7.80, 111.50], [-6.75, 112.62]],
+        areas: 'Bojonegoro, Tuban, Lamongan, Kota/Kab. Mojokerto, dan Jombang.',
+        aliases: ['bojonegoro', 'tuban', 'lamongan', 'mojokerto', 'jombang']
+      },
+      {
+        code: 'DK',
+        region: 'Bali',
+        provinceGeo: 'BALI',
+        center: [-8.4095, 115.1889],
+        bounds: [[-8.86, 114.42], [-8.04, 115.72]],
+        areas: 'Denpasar, Badung, Gianyar, Tabanan, Klungkung, Bangli, Karangasem, Buleleng, Jembrana.',
+        aliases: ['bali', 'denpasar', 'badung', 'gianyar', 'tabanan', 'ubud', 'kuta', 'singaraja']
+      },
+      {
+        code: 'BK',
+        region: 'Sumatera Utara (Pesisir Timur)',
+        provinceGeo: 'SUMATERA UTARA',
+        center: [3.5952, 98.6722],
+        bounds: [[1.20, 97.60], [4.25, 100.35]],
+        areas: 'Medan, Binjai, Deli Serdang, Langkat, Serdang Bedagai, Pematangsiantar, dan Asahan.',
+        aliases: ['medan', 'sumut', 'sumatera utara', 'binjai', 'deli serdang', 'siantar', 'pematangsiantar']
+      },
+      {
+        code: 'BM',
+        region: 'Riau',
+        provinceGeo: 'RIAU',
+        center: [0.5071, 101.4478],
+        bounds: [[-1.12, 100.05], [2.52, 103.85]],
+        areas: 'Pekanbaru, Dumai, Kampar, Siak, Bengkalis, Pelalawan, dan Indragiri.',
+        aliases: ['riau', 'pekanbaru', 'dumai', 'kampar', 'siak', 'bengkalis']
+      },
+      {
+        code: 'DD',
+        region: 'Sulawesi Selatan',
+        provinceGeo: 'SULAWESI SELATAN',
+        center: [-5.1477, 119.4327],
+        bounds: [[-6.25, 118.90], [-4.50, 120.55]],
+        areas: 'Makassar, Gowa, Maros, Takalar, Jeneponto, Bantaeng, Bulukumba, dan Selayar.',
+        aliases: ['makassar', 'sulsel', 'sulawesi selatan', 'gowa', 'maros', 'ujung pandang']
+      },
+      {
+        code: 'KT',
+        region: 'Kalimantan Timur',
+        provinceGeo: 'KALIMANTAN TIMUR',
+        center: [-0.5022, 117.1536],
+        bounds: [[-2.40, 114.50], [2.60, 119.00]],
+        areas: 'Samarinda, Balikpapan, Bontang, Kutai Kartanegara, Berau, dan Paser.',
+        aliases: ['kaltim', 'kalimantan timur', 'samarinda', 'balikpapan', 'bontang', 'kutai', 'ikn']
+      },
+      {
+        code: 'BA',
+        region: 'Sumatera Barat',
+        provinceGeo: 'SUMATERA BARAT',
+        center: [-0.9471, 100.4172],
+        bounds: [[-2.55, 98.58], [0.92, 101.90]],
+        areas: 'Padang, Bukittinggi, Payakumbuh, Pariaman, Solok, dan Sawahlunto.',
+        aliases: ['sumbar', 'sumatera barat', 'padang', 'bukittinggi', 'payakumbuh', 'pariaman', 'solok']
+      },
+      {
+        code: 'BG',
+        region: 'Sumatera Selatan',
+        provinceGeo: 'SUMATERA SELATAN',
+        center: [-2.9761, 104.7754],
+        bounds: [[-4.92, 102.06], [-1.62, 106.10]],
+        areas: 'Palembang, Lubuklinggau, Prabumulih, Pagar Alam, Banyuasin, dan Musi.',
+        aliases: ['sumsel', 'sumatera selatan', 'palembang', 'lubuklinggau', 'prabumulih', 'pagar alam']
+      },
+      {
+        code: 'DB',
+        region: 'Sulawesi Utara',
+        provinceGeo: 'SULAWESI UTARA',
+        center: [1.4748, 124.8421],
+        bounds: [[0.35, 123.10], [1.90, 125.55]],
+        areas: 'Manado, Bitung, Tomohon, Kotamobagu, Minahasa, dan Bolaang Mongondow.',
+        aliases: ['sulut', 'sulawesi utara', 'manado', 'bitung', 'tomohon', 'minahasa']
+      }
+    ];
+
+    // Leaflet & Open-Source GeoJSON State
+    const INDONESIA_GEOJSON_URL = 'https://raw.githubusercontent.com/superpikar/indonesia-geojson/master/indonesia-province-simple.json';
+    let indonesiaGeoJSON = null;
+    let leafletMap = null;
+    let geoLayer = null;
+    let markerLayer = null;
+
+    // Game State
+    const TOTAL_QUESTIONS = 5;
+    let currentIndex = 0;
+    let questions = [];
+    let results = [];
+    let timerInterval = null;
+    let questionStartTime = 0;
+
+    // DOM Elements
+    const screens = {
+      question: document.getElementById('screen-question'),
+      feedback: document.getElementById('screen-feedback'),
+      score: document.getElementById('screen-score')
+    };
+
+    const qProgress = document.getElementById('q-progress');
+    const qTimer = document.getElementById('q-timer');
+    const plateText = document.getElementById('plate-text');
+    const plateDate = document.getElementById('plate-date');
+    const guessForm = document.getElementById('guess-form');
+    const guessInput = document.getElementById('guess-input');
+
+    const fbProgress = document.getElementById('fb-progress');
+    const fbTime = document.getElementById('fb-time');
+    const fbWatermark = document.getElementById('fb-watermark');
+    const fbBadge = document.getElementById('fb-badge');
+    const fbTitle = document.getElementById('fb-title');
+    const fbDesc = document.getElementById('fb-desc');
+    const nextBtn = document.getElementById('next-btn');
+
+    const finalScoreText = document.getElementById('final-score-text');
+    const scoreBoxes = document.getElementById('score-boxes');
+    const shareBtn = document.getElementById('share-btn');
+    const replayBtn = document.getElementById('replay-btn');
+    const toastEl = document.getElementById('toast');
+
+    // Helpers
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function randomDigits(len) {
+      let s = '';
+      for (let i = 0; i < len; i++) {
+        s += i === 0 ? Math.floor(1 + Math.random() * 9) : Math.floor(Math.random() * 10);
+      }
+      return s;
+    }
+
+    function randomLetters(len) {
+      const chars = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+      let s = '';
+      for (let i = 0; i < len; i++) {
+        s += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return s;
+    }
+
+    function randomDate() {
+      const m = String(Math.floor(1 + Math.random() * 12)).padStart(2, '0');
+      const y = String(Math.floor(26 + Math.random() * 5)).padStart(2, '0');
+      return `${m} \u2022 ${y}`;
+    }
+
+    function formatTimer(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(Math.floor(sec % 60)).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function formatSeconds(sec) {
+      return `${sec.toFixed(1).replace('.', ',')} detik`;
+    }
+
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    // Screen Transition
+    function showScreen(name) {
+      Object.entries(screens).forEach(([key, el]) => {
+        if (!el) return;
+        if (key === name) {
+          el.classList.add('active');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => el.classList.add('visible'));
+          });
+        } else {
+          el.classList.remove('visible');
+          el.classList.remove('active');
+        }
+      });
+    }
+
+    // Timer
+    function startTimer() {
+      stopTimer();
+      questionStartTime = performance.now();
+      if (qTimer) qTimer.textContent = '00:00';
+      timerInterval = setInterval(() => {
+        const elapsed = (performance.now() - questionStartTime) / 1000;
+        if (qTimer) qTimer.textContent = formatTimer(elapsed);
+      }, 250);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // Pre-fetch open-source GeoJSON Indonesia
+    async function loadIndonesiaGeoJSON() {
+      if (indonesiaGeoJSON) return indonesiaGeoJSON;
+      try {
+        const res = await fetch(INDONESIA_GEOJSON_URL);
+        if (!res.ok) throw new Error('GeoJSON fetch failed');
+        indonesiaGeoJSON = await res.json();
+        return indonesiaGeoJSON;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    // Fallback SVG when offline
+    function getMapFallbackSVG(code) {
+      return `
+        <svg viewBox="0 0 240 120" class="w-full h-full max-w-[260px]" aria-hidden="true">
+          <path d="M20 75 Q65 40 120 62 T220 58 L215 95 L25 95 Z" fill="#e5e7eb" stroke="#d1d5db" stroke-width="2" />
+          <circle cx="120" cy="65" r="10" fill="#F5B700" stroke="#141414" stroke-width="2" />
+          <text x="120" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="#737373">Peta offline (${code})</text>
+        </svg>
+      `;
+    }
+
+    // Render Realistic Leaflet Map
+    async function renderRealisticMap(item) {
+      const mapFrame = document.getElementById('fb-map-frame');
+      const fallbackEl = document.getElementById('fb-map-fallback');
+      if (!mapFrame || !fallbackEl) return;
+
+      mapFrame.classList.remove('map-ready');
+
+      if (typeof L === 'undefined') {
+        fallbackEl.innerHTML = getMapFallbackSVG(item.code);
+        fallbackEl.classList.remove('hidden');
+        requestAnimationFrame(() => mapFrame.classList.add('map-ready'));
+        return;
+      }
+
+      fallbackEl.classList.add('hidden');
+
+      if (!leafletMap) {
+        leafletMap = L.map('fb-leaflet-map', {
+          zoomControl: false,
+          scrollWheelZoom: false,
+          dragging: false,
+          touchZoom: false,
+          doubleClickZoom: false,
+          boxZoom: false,
+          keyboard: false,
+          tap: false,
+          attributionControl: false
+        }).setView(item.center, 7);
+      }
+
+      if (geoLayer) {
+        leafletMap.removeLayer(geoLayer);
+        geoLayer = null;
+      }
+      if (markerLayer) {
+        leafletMap.removeLayer(markerLayer);
+        markerLayer = null;
+      }
+
+      setTimeout(() => leafletMap.invalidateSize(), 60);
+
+      const geoData = await loadIndonesiaGeoJSON();
+      let matchedFeature = null;
+
+      if (geoData && Array.isArray(geoData.features)) {
+        const targetName = (item.provinceGeo || '').toUpperCase();
+        const found = geoData.features.find((feature) => {
+          const props = feature.properties || {};
+          const name = String(props.Propinsi || props.PROVINSI || props.name || '').toUpperCase();
+          return targetName && (name.includes(targetName) || targetName.includes(name));
+        });
+
+        if (found) {
+          matchedFeature = found;
+          geoLayer = L.geoJSON(found, {
+            style: {
+              className: 'geo-province-extrude',
+              color: '#ffffff',
+              weight: 2,
+              opacity: 1,
+              fillColor: '#cfd4dc',
+              fillOpacity: 1
+            }
+          }).addTo(leafletMap);
+        }
+      }
+
+      const pulseIcon = L.divIcon({
+        className: 'custom-pulse-marker',
+        html: '<div class="map-pulse-dot"></div>',
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+      markerLayer = L.marker(item.center, { icon: pulseIcon }).addTo(leafletMap);
+
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+        if (matchedFeature) {
+          const b = L.geoJSON(matchedFeature).getBounds();
+          leafletMap.fitBounds(b, { padding: [26, 26], maxZoom: 9, animate: false });
+        } else if (item.bounds) {
+          leafletMap.fitBounds(item.bounds, { padding: [26, 26], maxZoom: 9, animate: false });
+        } else {
+          leafletMap.setView(item.center, 8, { animate: false });
+        }
+        mapFrame.classList.add('map-ready');
+      }, 100);
+    }
+
+    // Load Current Question
+    function loadQuestion() {
+      const item = questions[currentIndex];
+      if (!item) return;
+
+      if (qProgress) qProgress.textContent = `${currentIndex + 1}/${TOTAL_QUESTIONS}`;
+      if (plateText) plateText.textContent = `${item.code} ${randomDigits(4)} ${randomLetters(2)}`;
+      if (plateDate) plateDate.textContent = randomDate();
+      if (guessInput) {
+        guessInput.value = '';
+        guessInput.classList.remove('border-red-500');
+      }
+
+      showScreen('question');
+      startTimer();
+
+      setTimeout(() => {
+        if (guessInput) guessInput.focus();
+      }, 250);
+    }
+
+    // Evaluate Guess
+    function handleGuess(e) {
+      e.preventDefault();
+      if (!guessInput) return;
+
+      const raw = guessInput.value.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!raw) {
+        guessInput.classList.remove('shake');
+        void guessInput.offsetWidth;
+        guessInput.classList.add('shake');
+        guessInput.focus();
+        return;
+      }
+
+      stopTimer();
+      const elapsedSeconds = (performance.now() - questionStartTime) / 1000;
+      const item = questions[currentIndex];
+
+      const isCorrect = item.aliases.some(alias => raw === alias || (raw.length >= 3 && alias.includes(raw)) || raw.includes(alias));
+      results.push(isCorrect);
+
+      if (fbProgress) fbProgress.textContent = `${currentIndex + 1}/${TOTAL_QUESTIONS}`;
+      if (fbTime) fbTime.textContent = formatSeconds(elapsedSeconds);
+      if (fbWatermark) fbWatermark.textContent = item.code;
+
+      if (fbBadge) {
+        if (isCorrect) {
+          fbBadge.className = 'inline-flex items-center gap-2 text-[22px] sm:text-[24px] font-bold mb-2 text-[#15803d]';
+          fbBadge.innerHTML = `
+            <span class="w-7 h-7 rounded-full bg-[#15803d] text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <span>Benar</span>
+          `;
+        } else {
+          fbBadge.className = 'inline-flex items-center gap-2 text-[22px] sm:text-[24px] font-bold mb-2 text-[#dc2626]';
+          fbBadge.innerHTML = `
+            <span class="w-7 h-7 rounded-full bg-[#dc2626] text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </span>
+            <span>Belum tepat</span>
+          `;
+        }
+      }
+
+      if (fbTitle) fbTitle.innerHTML = `<span class="text-[#737373] font-bold mr-1.5">${item.code}</span>${item.region}`;
+      if (fbDesc) fbDesc.textContent = item.areas;
+      if (nextBtn) nextBtn.textContent = currentIndex === TOTAL_QUESTIONS - 1 ? 'Lihat Skor' : 'Lanjut';
+
+      showScreen('feedback');
+      renderRealisticMap(item);
+    }
+
+    // Show Final Score
+    function showFinalScore() {
+      const correctCount = results.filter(Boolean).length;
+      if (finalScoreText) finalScoreText.textContent = `${correctCount}/${TOTAL_QUESTIONS}`;
+
+      if (scoreBoxes) {
+        scoreBoxes.innerHTML = '';
+        results.forEach((ok, idx) => {
+          const box = document.createElement('div');
+          box.className = ok
+            ? 'score-box w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#141414] text-white flex items-center justify-center'
+            : 'score-box w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white text-[#141414] border-2 border-[#141414] flex items-center justify-center';
+          box.style.animationDelay = `${idx * 90}ms`;
+          box.innerHTML = ok
+            ? `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+            : `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+          scoreBoxes.appendChild(box);
+          requestAnimationFrame(() => box.classList.add('animate-in'));
+        });
+      }
+
+      showScreen('score');
+    }
+
+    // Share Results (Clipboard fallback using execCommand)
+    function handleShare() {
+      const correctCount = results.filter(Boolean).length;
+      const emojiRow = results.map(ok => (ok ? '⬛' : '⬜')).join('');
+      const text = `Tebak Plat ${correctCount}/${TOTAL_QUESTIONS}\n${emojiRow}\nBisa lebih jago dari ini?`;
+
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast('Hasil disalin ke clipboard!');
+      } catch (err) {
+        showToast('Gagal menyalin hasil.');
+      }
+      document.body.removeChild(temp);
+    }
+
+    // Initialize Game
+    function initGame() {
+      stopTimer();
+      currentIndex = 0;
+      results = [];
+      questions = shuffleArray(PLATES_DB).slice(0, TOTAL_QUESTIONS);
+      loadQuestion();
+    }
+
+    // Event Listeners
+    if (guessForm) guessForm.addEventListener('submit', handleGuess);
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        if (currentIndex < TOTAL_QUESTIONS - 1) {
+          currentIndex++;
+          loadQuestion();
+        } else {
+          showFinalScore();
+        }
+      });
+    }
+    if (shareBtn) shareBtn.addEventListener('click', handleShare);
+    if (replayBtn) replayBtn.addEventListener('click', initGame);
+
+    // Boot game & preload open-source GeoJSON Indonesia
+    window.addEventListener('DOMContentLoaded', () => {
+      loadIndonesiaGeoJSON();
+      initGame();
+    });
+  </script>
+</body>
+</html>
