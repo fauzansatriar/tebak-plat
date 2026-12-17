@@ -1,6 +1,6 @@
 # Tebak Plat
 
-![Cover Tebak Plat dengan tampilan game isometrik](assets/cover.svg)
+![Cover Tebak Plat dengan tampilan game isometrik](assets/cover.png)
 
 Tebak Plat adalah kuis browser tentang kode pelat kendaraan Indonesia. Lihat huruf di awal pelat, lalu tebak kota atau provinsi asalnya. Satu permainan berisi lima soal dengan pencatat waktu dan skor yang bisa dibagikan.
 
